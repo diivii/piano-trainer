@@ -2,7 +2,7 @@
 // each note is judged on timing (on time / early / late / missed). Wrong notes
 // are counted but never stop the music. Same interface as PracticeSession.
 
-import { requiredNotes } from './practice.js';
+import { requiredNotes, firstPass } from './practice.js';
 
 const LOOKAHEAD_MS = 150;
 
@@ -26,7 +26,8 @@ export class TempoSession {
     this.onTimeWindow = Math.max(80, Math.min(160, beatMs * 0.2));
 
     // Copies, since each step gets a `pending` set of notes not yet played this lap.
-    this.steps = piece.steps.filter((s) => s.time >= this.startAt && s.time < this.endAt).map((s) => ({ ...s }));
+    // The score's steps go through repeats again with the same times; here each bar is played once.
+    this.steps = firstPass(piece.steps).filter((s) => s.time >= this.startAt && s.time < this.endAt).map((s) => ({ ...s }));
     this.beats = measures.flatMap((m) =>
       [...Array(m.beats).keys()].map((b) => ({ at: m.start + b / m.beatType, accent: b === 0 })),
     );
@@ -55,12 +56,8 @@ export class TempoSession {
       this.cb.onFinish?.(this.summary());
       return;
     }
-    const now = performance.now();
-    const { beats, beatMs } = this.countIn;
-    this.t0 = now + 300 + beats * beatMs;
+    this.countInFrom(performance.now() + 300);
     this.startedAt = this.t0;
-    for (let b = 0; b < beats; b++) this.clicker?.click(this.t0 - (beats - b) * beatMs, b === 0);
-    this.cb.onCountIn?.(beats, beatMs, this.t0);
     this.beginLap();
     this.timer = setInterval(() => this.tick(performance.now()), 20);
   }
@@ -68,6 +65,14 @@ export class TempoSession {
   stop() {
     clearInterval(this.timer);
     this.timer = null;
+  }
+
+  // One bar of metronome counting, starting at `at`; the music starts after it.
+  countInFrom(at) {
+    const { beats, beatMs } = this.countIn;
+    this.t0 = at + beats * beatMs;
+    for (let b = 0; b < beats; b++) this.clicker?.click(this.t0 - (beats - b) * beatMs, b === 0);
+    this.cb.onCountIn?.(beats, beatMs, this.t0);
   }
 
   beginLap() {
@@ -150,10 +155,11 @@ export class TempoSession {
 
   endLap(now) {
     this.stats.laps++;
-    const lapLength = (this.endAt - this.startAt) * this.msPerWhole;
     if (this.loop) {
-      this.t0 += lapLength;
+      // Counted in again: right after the last note's time is up, the first
+      // notes of the next lap would already be too late.
       this.cb.onLap?.(this.summary(now));
+      this.countInFrom(now + 100);
       this.beginLap();
     } else {
       this.finished = true;

@@ -23,6 +23,14 @@ export function requiredNotes(step, hands) {
   return new Set(step.notes.filter(wanted).map((n) => n.midi));
 }
 
+// The score's steps follow repeat signs, so repeated bars come again with the
+// same score times. For anything timed (tempo mode, playback) only the first
+// pass is used.
+export function firstPass(steps) {
+  const seen = new Set();
+  return steps.filter((s) => !seen.has(s.time) && seen.add(s.time));
+}
+
 export class PracticeSession {
   constructor(steps, { hands = HANDS.BOTH, fromMeasure = 1, toMeasure = Infinity, loop = false } = {}, callbacks = {}) {
     this.mode = 'wait';

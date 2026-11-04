@@ -51,6 +51,15 @@ Live: https://diivii.github.io/piano-trainer/
 - Notes are colored in the score: green = right, orange = early/late or right
   after a mistake, red = wrong/missed
 - Practice hands separately, loop a range of bars, key hints on the keyboard
+- **Learning plan** (“Lernplan”): learns a piece part by part instead of always
+  playing all of it. The app finds repeated passages (skipped, they're already
+  known), splits the rest into sections (A, B, C…) and parts of 4 bars (2 or 1 for
+  busy passages), then goes: learn A1, learn A2, join A1–A2, … whole section,
+  transitions into and out of it, finally the whole piece. A step repeats until it
+  was played 3× in a row nearly without mistakes (long steps 2× or 1×; in tempo
+  mode also mostly on time), then the next one starts. A strip above the score
+  shows the parts, the current step and what's learned; ‹ › go back or skip.
+  Progress is kept per profile, piece and hand selection, and is in the backup.
 - Every run is saved; settings are remembered
 - **Backup / restore** of pieces and history as a JSON file
 - Two views of the sheet music, switchable on the score (Zeile / Seite): one long line
@@ -133,9 +142,10 @@ Locally there's no `version.json` and files load unversioned ("lokal").
 | `js/difficulty.js` | Estimates a piece's difficulty from its score |
 | `js/levels.js` | Points per run and level calculation |
 | `js/tempo-practice.js` | Tempo-mode logic and timing judgement |
+| `js/learn-plan.js` | Learning plan: finds repeats, splits a piece into parts, orders the steps (no display code) |
 | `js/metronome.js` | Metronome clicks via Web Audio |
 | `js/player.js` | Plays a piece back (MIDI out to the piano, or a Web Audio synth) |
-| `js/storage.js` | Profiles, IndexedDB (pieces, runs), settings, backup import/export |
+| `js/storage.js` | Profiles, IndexedDB (pieces, runs), settings, learning plan progress, backup import/export |
 | `js/backup.js` | Saving/restoring backup files (share sheet, download or clipboard) |
 | `js/repo-sync.js` | Imports pieces from a private GitHub repo when the app opens |
 | `js/library-view.js` | Library cards |

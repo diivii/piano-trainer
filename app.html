@@ -52,6 +52,7 @@
         <span class="unit">BPM <small id="score-tempo"></small></span>
       </div>
       <div class="toolbar-end">
+        <button type="button" class="toggle" data-toggle="learn" title="Das Stück Teil für Teil lernen">Lernplan</button>
         <button id="listen" class="button" type="button">▶ Anhören</button>
         <button id="settings-open" class="button" type="button" aria-haspopup="true">
           ⚙ <span id="settings-summary">Takte 1–1</span>
@@ -96,6 +97,20 @@
       <div class="progress"><div id="progress-bar"></div></div>
       <div id="stats" class="stat-list"></div>
       <button id="keyboard-toggle" class="icon-button small" type="button" aria-label="Tastaturgröße">⌨</button>
+    </section>
+
+    <section id="learn-bar" class="learn-bar" hidden>
+      <button id="learn-prev" class="icon-button small" type="button" aria-label="Vorheriger Schritt">‹</button>
+      <div class="learn-main">
+        <div class="learn-text">
+          <span id="learn-count" class="learn-count"></span>
+          <b id="learn-step"></b>
+          <span id="learn-bars" class="learn-detail"></span>
+          <span id="learn-laps" class="learn-laps"></span>
+        </div>
+        <div id="learn-map" class="learn-map"></div>
+      </div>
+      <button id="learn-next" class="icon-button small" type="button" aria-label="Schritt überspringen">›</button>
     </section>
 
     <div class="score-wrap">
@@ -190,7 +205,7 @@
       <details class="danger-zone">
         <summary>Fortschritt zurücksetzen</summary>
         <p class="hint">
-          Löscht alle Übungsdurchgänge von <b data-reset-name></b>: Punkte, Level, Sterne und Statistik
+          Löscht alle Übungsdurchgänge von <b data-reset-name></b>: Punkte, Level, Sterne, Lernpläne und Statistik
           beginnen wieder bei null. Stücke, Einstellungen und der Fortschritt der anderen bleiben erhalten.
           Wechsle vorher oben rechts zur richtigen Person. Speichere zur Sicherheit erst eine Sicherung.
         </p>

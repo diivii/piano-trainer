@@ -2,7 +2,7 @@ import { MidiInput, KeyboardSimulator, noteName } from './midi-input.js';
 import { KeyboardView } from './keyboard-view.js';
 import { DebugPanel } from './debug-panel.js';
 import { ScoreView, NOTE_COLOR, STAFF } from './score-view.js';
-import { PracticeSession } from './practice.js';
+import { PracticeSession, firstPass } from './practice.js';
 import { TempoSession, JUDGEMENT } from './tempo-practice.js';
 import { Metronome } from './metronome.js';
 import { Player, outputStats } from './player.js';
@@ -12,6 +12,7 @@ import * as storage from './storage.js';
 import { runPoints, repeatFactor, levelInfo, stars, starText } from './levels.js';
 import { DIFFICULTIES, RATING_VERSION, estimateDifficulty } from './difficulty.js';
 import { loadRepoConfig, saveRepoConfig, syncRepo } from './repo-sync.js';
+import { buildPlan, lapsNeeded, mistakesAllowed, STEP_KIND } from './learn-plan.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -99,6 +100,12 @@ const DISPLAY_ONLY = new Set(['hints', 'scale', 'pageScale', 'view', 'keyboard',
 function setSetting(key, value) {
   settings[key] = value;
   storage.saveSettings(settings);
+  if (key === 'learn' && !value && piece) {
+    // Back to the whole piece, as before the learning plan.
+    $('from-bar').value = firstBar();
+    $('to-bar').value = lastBar();
+    score.setSection(null);
+  }
   syncControls();
   if (key === 'hints') updateHints();
   if (key === 'view') applyScoreLayout();
@@ -109,9 +116,9 @@ function setSetting(key, value) {
 function renderSettingsSummary() {
   if (!piece) return;
   const { from, to } = currentSection();
-  const whole = from === 1 && to === piece.measureCount;
+  const whole = from === firstBar() && to === lastBar();
   const bars = whole ? 'Ganzes Stück' : from === to ? `Takt ${from}` : `Takte ${from}–${to}`;
-  $('settings-summary').textContent = bars + (settings.loop ? ' · Wiederholen' : '');
+  $('settings-summary').textContent = bars + (settings.loop && !settings.learn ? ' · Wiederholen' : '');
 }
 
 // ---- Settings popover ----
@@ -128,11 +135,18 @@ $('keyboard-toggle').addEventListener('click', () =>
 
 // ---- Section (bar range) ----
 
+// First and last bar number. A pickup (Auftakt) is bar 0, so the first bar isn't always 1.
+const firstBar = () => piece?.measures[0]?.number ?? 1;
+const lastBar = () => piece?.measures.at(-1)?.number ?? 1;
+
 function currentSection() {
-  const max = piece?.measureCount ?? 1;
-  const clamp = (n, fallback) => Math.min(max, Math.max(1, Math.round(n) || fallback));
-  let from = clamp(Number($('from-bar').value), 1);
-  let to = clamp(Number($('to-bar').value), max);
+  const [min, max] = [firstBar(), lastBar()];
+  const read = (id, fallback) => {
+    const n = Math.round(Number($(id).value));
+    return $(id).value === '' || !Number.isFinite(n) ? fallback : Math.min(max, Math.max(min, n));
+  };
+  let from = read('from-bar', min);
+  let to = read('to-bar', max);
   if (from > to) [from, to] = [to, from];
   return { from, to };
 }
@@ -149,10 +163,11 @@ function setSection(from, to, { loop } = {}) {
 }
 
 function applySection() {
+  leaveLearn();
   const { from, to } = currentSection();
   $('from-bar').value = from;
   $('to-bar').value = to;
-  const whole = from === 1 && to === piece.measureCount;
+  const whole = from === firstBar() && to === lastBar();
   score.setSection(whole ? null : { from, to });
   hideSectionChip();
   renderSettingsSummary();
@@ -160,7 +175,7 @@ function applySection() {
 }
 
 for (const id of ['from-bar', 'to-bar']) $(id).addEventListener('change', applySection);
-$('whole-piece').addEventListener('click', () => setSection(1, piece.measureCount, { loop: false }));
+$('whole-piece').addEventListener('click', () => setSection(firstBar(), lastBar(), { loop: false }));
 
 // Tapping bars in the music: first tap starts there, a second tap picks the
 // end of a section to loop. A tap while a section is set starts a new one.
@@ -172,9 +187,10 @@ $('score').addEventListener('click', (e) => {
   if (bar === null) return;
 
   if (pendingStart === null) {
+    leaveLearn();
     pendingStart = bar;
     $('from-bar').value = bar;
-    $('to-bar').value = piece.measureCount;
+    $('to-bar').value = lastBar();
     score.setSection({ from: bar, to: bar, pending: true });
     showSectionChip(bar);
     renderSettingsSummary();
@@ -195,7 +211,7 @@ function showSectionChip(bar) {
   whole.addEventListener('click', (e) => {
     e.stopPropagation();
     pendingStart = null;
-    setSection(1, piece.measureCount, { loop: false });
+    setSection(firstBar(), lastBar(), { loop: false });
   });
   chip.append(whole);
   chip.hidden = false;
@@ -281,6 +297,7 @@ async function showLibrary() {
   $('app-title').textContent = 'Klaviertrainer';
   pieceRecord = null;
   piece = null;
+  learn = null;
 
   const pieces = await storage.listPieces();
   const items = await Promise.all(pieces.map(async (p) => ({ piece: p, stats: await storage.pieceStats(p.id) })));
@@ -501,9 +518,9 @@ async function openRecord(record) {
     return false;
   }
   pieceRecord = record;
-  for (const id of ['from-bar', 'to-bar']) $(id).max = piece.measureCount;
-  $('from-bar').value = 1;
-  $('to-bar').value = piece.measureCount;
+  for (const id of ['from-bar', 'to-bar']) Object.assign($(id), { min: firstBar(), max: lastBar() });
+  $('from-bar').value = firstBar();
+  $('to-bar').value = lastBar();
   $('score-tempo').textContent = `(Noten: ${piece.tempo})`;
   hideSectionChip();
   renderSettingsSummary();
@@ -598,8 +615,8 @@ function practiceOptions() {
     hands: settings.hands,
     fromMeasure: from,
     toMeasure: to,
-    fullPiece: from <= 1 && to >= piece.measureCount,
-    loop: settings.loop,
+    fullPiece: from <= firstBar() && to >= lastBar(),
+    loop: settings.learn || settings.loop, // the learning plan repeats each step
     tempo: settings.tempo,
     metronome: settings.metronome,
   };
@@ -627,6 +644,7 @@ function startSession() {
   stepMistakes.clear();
   expected = new Set();
   updateHints();
+  setupLearn();
 
   const options = practiceOptions();
   const callbacks = {
@@ -670,6 +688,7 @@ function startSession() {
     onLap: (summary) => {
       score.clearColors();
       stepMistakes.clear();
+      if (learn && !learn.finished) return learnLap(summary);
       showMessage(`Runde ${summary.laps}: ${formatSummary(summary)}`);
       timers.push(setTimeout(hideMessage, 3000));
     },
@@ -694,7 +713,9 @@ function startSession() {
       { label: 'Start', primary: true, action: beginTempo },
     ]);
   } else {
-    session = new PracticeSession(piece.steps, options, callbacks);
+    // Learning steps play repeated bars once; only the whole piece goes through the repeats.
+    const steps = learn && learn.step.kind !== STEP_KIND.WHOLE ? firstPass(piece.steps) : piece.steps;
+    session = new PracticeSession(steps, options, callbacks);
     $('restart').textContent = 'Neustart';
     session.start();
   }
@@ -721,6 +742,140 @@ function restart() {
 
 $('restart').addEventListener('click', restart);
 $('focus-restart').addEventListener('click', restart);
+
+// ---- Learning plan: the piece part by part (see learn-plan.js) ----
+// Each step repeats until it was played well lapsNeeded() times in a row, then
+// the next one starts. Progress is kept per profile, piece and hand selection.
+
+let learn = null; // { pieceId, hands, plan, state: { done, streak }, index, step, finished, base }
+
+// Choosing bars by hand ends the learning plan.
+function leaveLearn() {
+  if (!settings.learn) return;
+  settings.learn = false;
+  storage.saveSettings(settings);
+  syncControls();
+}
+
+// Picks the current step and selects its bars; called at the start of every session.
+function setupLearn() {
+  if (!settings.learn || !piece || !pieceRecord) {
+    learn = null;
+    $('learn-bar').hidden = true;
+    return;
+  }
+  if (learn?.pieceId !== pieceRecord.id || learn.hands !== settings.hands) {
+    learn = { pieceId: pieceRecord.id, hands: settings.hands, plan: buildPlan(piece, settings.hands) };
+  }
+  const { steps } = learn.plan;
+  if (!steps.length) {
+    learn = null;
+    $('learn-bar').hidden = true;
+    return;
+  }
+  learn.state = storage.loadLearn(learn.pieceId, learn.hands);
+  const done = new Set(learn.state.done);
+  const next = steps.findIndex((s) => !done.has(s.key));
+  learn.finished = next < 0;
+  learn.index = learn.finished ? steps.length : next;
+  learn.step = steps[Math.min(learn.index, steps.length - 1)]; // when finished: the whole piece
+  learn.base = null;
+  $('from-bar').value = learn.step.from;
+  $('to-bar').value = learn.step.to;
+  score.setSection(learn.step.kind === STEP_KIND.WHOLE ? null : { from: learn.step.from, to: learn.step.to });
+  hideSectionChip();
+  renderSettingsSummary();
+  renderLearn();
+}
+
+function renderLearn() {
+  const { plan, step, index, finished, state } = learn;
+  const total = plan.steps.length;
+  $('learn-bar').hidden = false;
+  $('learn-count').textContent = finished ? `${total}/${total}` : `${index + 1}/${total}`;
+  $('learn-step').textContent = finished ? 'Lernplan geschafft! 🎉' : step.label;
+  $('learn-step').className = finished ? 'learn-done' : '';
+  $('learn-bars').textContent = step.from === step.to ? `Takt ${step.from}` : `Takte ${step.from}–${step.to}`;
+  const needed = lapsNeeded(step);
+  $('learn-laps').textContent = finished ? '' : '●'.repeat(Math.min(state.streak, needed)) + '○'.repeat(Math.max(0, needed - state.streak));
+  $('learn-laps').title = `${needed}× hintereinander fast fehlerfrei`;
+  $('learn-prev').disabled = index === 0;
+  $('learn-next').disabled = finished;
+
+  // One cell per bar: known (repeats), learned, current step, still to learn.
+  const done = new Set(state.done);
+  const learned = new Set(plan.steps.filter((s) => s.kind === STEP_KIND.LEARN && done.has(s.key)).flatMap((s) =>
+    plan.bars.slice(s.first, s.last + 1).map((b) => b.part)));
+  $('learn-map').replaceChildren(...plan.bars.map((bar, i) => {
+    const cell = document.createElement('span');
+    const prev = plan.bars[i - 1];
+    if (prev && prev.part !== bar.part && !(prev.known && bar.known)) cell.classList.add('gap');
+    if (!finished && i >= step.first && i <= step.last) cell.classList.add('current');
+    else if (bar.known) cell.classList.add('known');
+    else if (finished || learned.has(bar.part)) cell.classList.add('done');
+    cell.title = `Takt ${bar.number}${bar.known ? ' (Wiederholung)' : bar.part ? ` · Teil ${bar.part}` : ''}`;
+    return cell;
+  }));
+}
+
+function saveLearn() {
+  storage.saveLearn(learn.pieceId, learn.hands, learn.state);
+}
+
+// After each lap: count it if it was nearly free of mistakes (in tempo mode
+// also mostly on time); enough good laps in a row finish the step.
+function learnLap(summary) {
+  const now = { correct: summary.correct, wrong: summary.wrong, missed: summary.missed ?? 0, onTime: summary.onTime ?? 0 };
+  const base = learn.base ?? { correct: 0, wrong: 0, missed: 0, onTime: 0 };
+  learn.base = now;
+  const lap = Object.fromEntries(Object.keys(now).map((k) => [k, now[k] - base[k]]));
+  const mistakes = lap.wrong + lap.missed;
+  const onTime = summary.mode !== 'tempo' || !lap.correct || lap.onTime / lap.correct >= 0.6;
+  const good = mistakes <= mistakesAllowed(lap.correct + lap.missed) && onTime;
+
+  const { step, state } = learn;
+  const needed = lapsNeeded(step);
+  state.streak = good ? state.streak + 1 : 0;
+
+  if (state.streak >= needed) {
+    state.done = [...new Set([...state.done, step.key])];
+    state.streak = 0;
+    saveLearn();
+    const next = learn.plan.steps[learn.index + 1];
+    showMessage(next
+      ? `Geschafft! Als Nächstes: ${next.label} (${next.from === next.to ? `Takt ${next.from}` : `Takte ${next.from}–${next.to}`}).`
+      : 'Geschafft! Du hast das ganze Stück gelernt. 🎉');
+    timers.push(setTimeout(startSession, 2200)); // ends this session (saving its run) and starts the next step
+    renderLearn();
+    return;
+  }
+
+  saveLearn();
+  renderLearn();
+  const left = needed - state.streak;
+  let text;
+  if (!good) text = mistakes ? `${mistakes} Fehler. Nochmal: ${needed}× hintereinander fast fehlerfrei.` : 'Noch nicht ganz im Takt. Nochmal!';
+  else text = `Gut! Noch ${left}× so.`;
+  showMessage(text);
+  timers.push(setTimeout(hideMessage, 2500));
+}
+
+$('learn-next').addEventListener('click', () => {
+  if (!learn || learn.finished) return;
+  learn.state.done = [...new Set([...learn.state.done, learn.step.key])];
+  learn.state.streak = 0;
+  saveLearn();
+  startSession();
+});
+
+$('learn-prev').addEventListener('click', () => {
+  if (!learn || learn.index === 0) return;
+  const back = learn.plan.steps[learn.index - 1];
+  learn.state.done = learn.state.done.filter((key) => key !== back.key);
+  learn.state.streak = 0;
+  saveLearn();
+  startSession();
+});
 
 // ---- Listening: play the piece (or the selected bars / hand) once ----
 

@@ -127,6 +127,26 @@ All built on 2026-10-19:
   (2026-10-22). Easiest token setup: create it in Safari on the iPad, copy, paste.
   Copyrighted music (e.g. OMR results via Audiveris, installed on this PC) goes
   there, never into `samples/`.
+- Done (2026-11-04): learning plan ("Lernplan" toggle on the practice screen,
+  setting `learn`). `learn-plan.js` builds it from the score: bars repeating
+  earlier ones (85 % same notes at the same positions, runs of 2+) count as known,
+  known runs of 4+ bars are skipped, the rest is split into sections and parts
+  (groups of 4 bars, halved while over ~48 weighted notes). Steps: learn each part,
+  join pairs / pairs of pairs, whole section, transitions (2 bars around), whole
+  piece. "Good enough" = 3 laps in a row with at most 1 mistake per 40 notes (2
+  laps for 9–16 bars, 1 for longer; tempo mode also ≥60 % on time), agreed with
+  the user. Progress in localStorage per profile as finished step keys
+  ("from-to") per piece|hands, so a changed plan keeps what still matches; in
+  backups as `learn` (optional, merged on restore). Tuned on Für Elise (original),
+  which comes out as the plan shown to the user. Not done yet: correcting the
+  parts by hand on the score (offered as a fallback).
+- Fixed along the way (2026-11-04): a pickup is bar 0, so the bar range now runs
+  from the first to the last bar number (whole piece used to skip the Auftakt).
+  The score's steps go through repeat signs again with the same times; tempo mode
+  and "Anhören" now use only the first pass (`firstPass` in `practice.js`), as do
+  learning steps in wait mode. Real repeat playback in tempo mode is not done.
+  Tempo mode counts in again between looped laps (the first notes of the next lap
+  used to be judged missed).
 - No known TODOs in the code.
 
 ## Ideas / next steps

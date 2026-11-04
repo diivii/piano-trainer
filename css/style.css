@@ -312,6 +312,20 @@ kbd {
 .stat-list .meh b { color: var(--warn); }
 .stat-list .bad b { color: var(--err); }
 
+/* Learning plan: the current step and a map of the piece, one cell per bar. */
+.learn-bar { display: flex; align-items: center; gap: 0.6rem; }
+.learn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.learn-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.6rem; font-size: 0.95rem; }
+.learn-count, .learn-detail { color: var(--muted); font-size: 0.85rem; }
+.learn-laps { letter-spacing: 0.15em; color: var(--accent); font-weight: 700; }
+.learn-done { color: var(--accent); font-weight: 700; }
+.learn-map { display: flex; gap: 1px; height: 12px; }
+.learn-map span { flex: 1 1 0; min-width: 1px; border-radius: 2px; background: var(--border); }
+.learn-map span.gap { margin-left: 3px; }
+.learn-map span.known { background: var(--panel-2); }
+.learn-map span.done { background: color-mix(in srgb, var(--accent) 55%, var(--panel-2)); }
+.learn-map span.current { background: var(--accent); }
+
 .score-wrap { position: relative; flex: 1; min-height: 200px; }
 .score {
   position: absolute;

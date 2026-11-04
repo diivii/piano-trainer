@@ -4,6 +4,7 @@
 // through callbacks so the cursor and keyboard can follow along.
 
 import { STAFF } from './score-view.js';
+import { firstPass } from './practice.js';
 
 const LOOKAHEAD_MS = 40; // schedule device-sound notes this far ahead of time
 const TICK_MS = 15;
@@ -66,7 +67,7 @@ export class Player {
     const t0 = performance.now() + 150;
     const at = (wholeNotes) => t0 + (wholeNotes - startAt) * msPerWhole;
 
-    const steps = piece.steps.filter((s) => s.time >= startAt && s.time < endAt && s.notes.some(wanted));
+    const steps = firstPass(piece.steps).filter((s) => s.time >= startAt && s.time < endAt && s.notes.some(wanted));
     // One on and one off event per note, sorted by time.
     const events = steps
       .flatMap((s) => s.notes.filter(wanted).flatMap((n) => {

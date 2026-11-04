@@ -87,11 +87,37 @@ export const listRuns = (pieceId, profile = currentProfile().id) =>
     : s.index('pieceId').getAll(pieceId)));
 
 // Deletes all practice runs of a profile (points, level, stars and stats
-// start over). Pieces, settings and other profiles stay.
+// start over), and its learning plan progress. Pieces, settings and other profiles stay.
 export async function deleteRuns(profile = currentProfile().id) {
   const runs = (await listAllRuns()).filter((r) => r.profile === profile);
   await tx('runs', 'readwrite', (s) => runs.forEach((r) => s.delete(r.id)));
+  localStorage.removeItem(learnKey(profile));
   return runs.length;
+}
+
+// ---- Learning plan progress (see learn-plan.js) ------------------------------
+// Per profile, piece and hand selection: { done: [step keys "from-to"], streak }.
+// Small, so it lives in localStorage, keyed "<pieceId>|<hands>".
+
+const learnKey = (profile) => `piano-trainer.learn.${profile}`;
+
+function loadLearnAll(profile = currentProfile().id) {
+  try {
+    return JSON.parse(localStorage.getItem(learnKey(profile))) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export function loadLearn(pieceId, hands) {
+  const state = loadLearnAll()[`${pieceId}|${hands}`];
+  return { done: state?.done ?? [], streak: state?.streak ?? 0 };
+}
+
+export function saveLearn(pieceId, hands, state) {
+  const all = loadLearnAll();
+  all[`${pieceId}|${hands}`] = { done: state.done, streak: state.streak };
+  localStorage.setItem(learnKey(currentProfile().id), JSON.stringify(all));
 }
 
 // All points the profile has earned (its level comes from this, see levels.js).
@@ -132,6 +158,7 @@ export async function exportData() {
     settings: Object.fromEntries(PROFILES.map((p) => [p.id, loadSettings(p.id)])),
     pieces: await listPieces(),
     runs: (await listAllRuns()).map(({ id, ...run }) => run),
+    learn: Object.fromEntries(PROFILES.map((p) => [p.id, loadLearnAll(p.id)])),
   };
 }
 
@@ -150,6 +177,18 @@ export async function importData(data) {
 
   await tx('pieces', 'readwrite', (s) => data.pieces.forEach((p) => s.put(p)));
   await tx('runs', 'readwrite', (s) => newRuns.forEach((r) => s.add(r)));
+
+  // Learning plan progress (backups since the learning plan): finished steps are merged.
+  for (const profile of known) {
+    const incoming = data.learn?.[profile];
+    if (!incoming || typeof incoming !== 'object') continue;
+    const all = loadLearnAll(profile);
+    for (const [key, state] of Object.entries(incoming)) {
+      const done = new Set([...(all[key]?.done ?? []), ...(Array.isArray(state?.done) ? state.done : [])]);
+      all[key] = { done: [...done], streak: all[key]?.streak ?? 0 };
+    }
+    localStorage.setItem(learnKey(profile), JSON.stringify(all));
+  }
   return { pieces: data.pieces.length, runs: newRuns.length };
 }
 
@@ -167,7 +206,7 @@ export async function requestPersistence() {
 // Per profile. The pre-profile settings key serves as the starting point.
 const OLD_SETTINGS_KEY = 'piano-trainer.settings';
 const settingsKey = (profile) => `${OLD_SETTINGS_KEY}.${profile}`;
-const DEFAULT_SETTINGS = { mode: 'wait', hands: 'both', loop: false, hints: true, tempo: 60, metronome: true, view: 'line', scale: 1, pageScale: 1, keyboard: 'normal', sound: 'piano' };
+const DEFAULT_SETTINGS = { mode: 'wait', hands: 'both', loop: false, learn: false, hints: true, tempo: 60, metronome: true, view: 'line', scale: 1, pageScale: 1, keyboard: 'normal', sound: 'piano' };
 
 export function loadSettings(profile = currentProfile().id) {
   try {

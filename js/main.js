@@ -123,7 +123,7 @@ function renderSettingsSummary() {
 
 // ---- Settings popover ----
 
-$('settings-open').addEventListener('click', (e) => {
+$('practice-settings-open').addEventListener('click', (e) => {
   e.stopPropagation();
   $('settings-panel').hidden = !$('settings-panel').hidden;
 });

@@ -159,6 +159,10 @@ All built on 2026-10-19:
 - Done (2026-12-22): rewards and motion (`celebrate.js`, "Motion" at the end of
   `style.css`). Rules: animate only transform and opacity, nothing moves while
   playing, honor `prefers-reduced-motion`. Smoothness on the iPad not yet confirmed.
+- Done (2026-12-22): library greeting with week days (`storage.weekStats`), piece
+  symbols (`piece-icons.js`; add words there for new pieces), learning plan ring.
+  The ring needs `progress` in the learn state, saved whenever a piece is opened
+  with the plan on, so older progress shows up only after opening it once.
 - No known TODOs in the code.
 
 ## Ideas / next steps

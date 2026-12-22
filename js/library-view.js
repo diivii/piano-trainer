@@ -2,6 +2,7 @@
 // in sections by difficulty (easy first), below the last practiced ones.
 
 import { DIFFICULTIES, DIFFICULTY_LABEL } from './difficulty.js';
+import { pieceIcon } from './piece-icons.js';
 import { stars, starText } from './levels.js';
 
 const RECENT_COUNT = 3; // pieces under "Weiter üben"
@@ -27,7 +28,24 @@ function el(tag, className, text) {
   return node;
 }
 
-// items: [{ piece, stats }]  (stats may be null if never practiced)
+const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+// "Hallo Emil!" with the days practiced this week (see storage.weekStats()).
+export function renderGreeting(container, profile, { days, today, runs }) {
+  const count = days.filter(Boolean).length;
+  const text = !count ? 'Diese Woche noch nicht geübt. Los geht’s!'
+    : `Diese Woche an ${count} ${count === 1 ? 'Tag' : 'Tagen'} geübt · ${runs} ${runs === 1 ? 'Durchgang' : 'Durchgänge'}`;
+  const week = el('div', 'week');
+  week.setAttribute('aria-hidden', 'true'); // the text says it too
+  week.append(...days.map((practiced, i) =>
+    el('span', `${practiced ? 'done' : ''} ${i === today ? 'today' : ''}`.trim(), WEEKDAYS[i])));
+  const words = el('div');
+  words.append(el('h2', '', `Hallo ${profile.name}!`), el('p', 'hint', text));
+  container.replaceChildren(words, week);
+}
+
+// items: [{ piece, stats, learn }]  (stats is null if never practiced, learn
+// without a started learning plan)
 export function renderLibrary(container, items, { onOpen, onDelete, onDifficulty }) {
   if (!items.length) {
     container.replaceChildren(el('p', 'empty', 'Noch keine Stücke. Importiere eine MusicXML-Datei unter „⚙ Einstellungen“.'));
@@ -58,20 +76,27 @@ export function renderLibrary(container, items, { onOpen, onDelete, onDifficulty
 }
 
 // Without onDelete ("Weiter üben") it's a short card with no menu.
-function card({ piece, stats }, { onOpen, onDelete, onDifficulty }) {
+function card({ piece, stats, learn }, { onOpen, onDelete, onDifficulty }) {
   const node = el('div', 'piece-card');
   node.tabIndex = 0;
   node.addEventListener('click', () => onOpen(piece.id));
   node.addEventListener('keydown', (e) => e.key === 'Enter' && e.target === node && onOpen(piece.id));
 
-  node.append(el('h3', '', piece.title));
-  if (piece.composer && onDelete) node.append(el('div', 'composer', piece.composer));
+  const icon = pieceIcon(piece);
+  const tile = el('div', 'tile', icon.symbol);
+  tile.setAttribute('aria-hidden', 'true');
+  tile.style.setProperty('--hue', icon.hue);
+  const body = el('div', 'card-body');
+  node.append(tile, body);
+
+  body.append(el('h3', '', piece.title));
+  if (piece.composer && onDelete) body.append(el('div', 'composer', piece.composer));
   const count = stars(stats?.bestAccuracy);
   const starsEl = el('div', `stars s${count}`, starText(count));
   starsEl.title = 'Sterne fürs ganze Stück mit beiden Händen: ab 70 %, 85 % und 95 %';
 
   if (stats?.troubleMeasures.length && onDelete) {
-    node.append(el('div', 'trouble', `Üben: Takt ${stats.troubleMeasures.join(', ')}`));
+    body.append(el('div', 'trouble', `Üben: Takt ${stats.troubleMeasures.join(', ')}`));
   }
 
   const meta = el('div', 'meta');
@@ -88,7 +113,17 @@ function card({ piece, stats }, { onOpen, onDelete, onDifficulty }) {
   } else {
     meta.append(el('span', '', 'Noch nicht geübt'));
   }
-  node.append(meta);
+  if (learn) {
+    const percent = Math.round(learn.progress * 100);
+    const span = el('span', 'learned');
+    const ring = el('span', 'ring');
+    ring.style.setProperty('--percent', percent);
+    const hand = { left: ' (links)', right: ' (rechts)' }[learn.hands] ?? '';
+    span.append(ring, `Gelernt${hand} `, el('b', '', `${percent} %`));
+    span.title = 'Fortschritt im Lernplan';
+    meta.append(span);
+  }
+  body.append(meta);
 
   if (onDelete) addMenu(node, piece, { onDelete, onDifficulty });
   return node;

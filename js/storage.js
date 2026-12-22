@@ -96,7 +96,8 @@ export async function deleteRuns(profile = currentProfile().id) {
 }
 
 // ---- Learning plan progress (see learn-plan.js) ------------------------------
-// Per profile, piece and hand selection: { done: [step keys "from-to"], streak }.
+// Per profile, piece and hand selection: { done: [step keys "from-to"], streak,
+// progress (0–1, for the library) }.
 // Small, so it lives in localStorage, keyed "<pieceId>|<hands>".
 
 const learnKey = (profile) => `piano-trainer.learn.${profile}`;
@@ -114,9 +115,20 @@ export function loadLearn(pieceId, hands) {
   return { done: state?.done ?? [], streak: state?.streak ?? 0 };
 }
 
+// How much of a piece's learning plan is done: { progress: 0–1, hands }, or null.
+// The plan for both hands counts before one for a single hand.
+export function learnProgress(pieceId) {
+  const all = loadLearnAll();
+  for (const hands of ['both', 'right', 'left']) {
+    const progress = all[`${pieceId}|${hands}`]?.progress;
+    if (progress > 0) return { progress, hands };
+  }
+  return null;
+}
+
 export function saveLearn(pieceId, hands, state) {
   const all = loadLearnAll();
-  all[`${pieceId}|${hands}`] = { done: state.done, streak: state.streak };
+  all[`${pieceId}|${hands}`] = { done: state.done, streak: state.streak, progress: state.progress };
   localStorage.setItem(learnKey(currentProfile().id), JSON.stringify(all));
 }
 
@@ -127,6 +139,18 @@ export async function totalPoints(profile = currentProfile().id) {
 }
 
 // Summary per piece for the library list.
+// This week (from Monday) for the active profile: which days had practice
+// (7 booleans, Monday first) and the number of runs.
+export async function weekStats(profile = currentProfile().id) {
+  const today = new Date();
+  const weekday = (date) => (date.getDay() + 6) % 7; // Monday = 0
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - weekday(today)).getTime();
+  const runs = (await listAllRuns()).filter((r) => r.profile === profile && r.date >= monday);
+  const days = Array(7).fill(false);
+  for (const r of runs) days[weekday(new Date(r.date))] = true;
+  return { days, today: weekday(today), runs: runs.length };
+}
+
 export async function pieceStats(pieceId) {
   const runs = await listRuns(pieceId);
   if (!runs.length) return null;
@@ -185,7 +209,8 @@ export async function importData(data) {
     const all = loadLearnAll(profile);
     for (const [key, state] of Object.entries(incoming)) {
       const done = new Set([...(all[key]?.done ?? []), ...(Array.isArray(state?.done) ? state.done : [])]);
-      all[key] = { done: [...done], streak: all[key]?.streak ?? 0 };
+      const progress = Math.max(all[key]?.progress ?? 0, Number(state?.progress) || 0); // exact again once opened
+      all[key] = { done: [...done], streak: all[key]?.streak ?? 0, progress };
     }
     localStorage.setItem(learnKey(profile), JSON.stringify(all));
   }

@@ -6,7 +6,7 @@ import { PracticeSession, firstPass } from './practice.js';
 import { TempoSession, JUDGEMENT } from './tempo-practice.js';
 import { Metronome } from './metronome.js';
 import { Player, outputStats } from './player.js';
-import { renderLibrary } from './library-view.js';
+import { renderLibrary, renderGreeting } from './library-view.js';
 import { saveBackup, restoreBackup, lastBackup } from './backup.js';
 import * as storage from './storage.js';
 import { runPoints, repeatFactor, levelInfo, stars, starText } from './levels.js';
@@ -304,7 +304,8 @@ async function showLibrary() {
   learn = null;
 
   const pieces = await storage.listPieces();
-  const items = await Promise.all(pieces.map(async (p) => ({ piece: p, stats: await storage.pieceStats(p.id) })));
+  const items = await Promise.all(pieces.map(async (p) => ({ piece: p, stats: await storage.pieceStats(p.id), learn: storage.learnProgress(p.id) })));
+  renderGreeting($('greeting'), storage.currentProfile(), await storage.weekStats());
   renderLibrary($('library'), items, {
     onOpen: async (id) => openRecord(await storage.getPiece(id)),
     onDelete: async (p) => {
@@ -789,6 +790,7 @@ function setupLearn() {
   learn.index = learn.finished ? steps.length : next;
   learn.step = steps[Math.min(learn.index, steps.length - 1)]; // when finished: the whole piece
   learn.base = null;
+  saveLearn(); // the progress shown in the library
   $('from-bar').value = learn.step.from;
   $('to-bar').value = learn.step.to;
   score.setSection(learn.step.kind === STEP_KIND.WHOLE ? null : { from: learn.step.from, to: learn.step.to });
@@ -828,6 +830,9 @@ function renderLearn() {
 }
 
 function saveLearn() {
+  const { steps } = learn.plan;
+  const done = new Set(learn.state.done);
+  learn.state.progress = steps.filter((s) => done.has(s.key)).length / steps.length;
   storage.saveLearn(learn.pieceId, learn.hands, learn.state);
 }
 

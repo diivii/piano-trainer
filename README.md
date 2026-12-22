@@ -72,6 +72,8 @@ Live: https://diivii.github.io/piano-trainer/
 - Two views of the sheet music, switchable on the score (Zeile / Seite): one long line
   that scrolls sideways with the cursor, or wrapped lines that scroll down; each view
   keeps its own size (A−/A+), per person
+- On-screen keyboard normal, thin or off (⌨ or ⚙, per person); off hides the key
+  hints too, to practice reading the notes
 - Touch-friendly layout with focus mode
 - Computer-keyboard / mouse simulator and a MIDI event log for testing
 

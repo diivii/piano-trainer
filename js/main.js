@@ -93,6 +93,7 @@ function syncControls() {
   $('practice-view').classList.toggle('mode-tempo', tempoMode);
   $(tempoMode ? 'tempo-toolbar' : 'tempo-panel').append($('tempo-field'));
   keyboard.setStrip(settings.keyboard === 'strip');
+  $('keyboard').hidden = settings.keyboard === 'off'; // no keys, no hints: read the notes
   renderSettingsSummary();
 }
 
@@ -135,7 +136,7 @@ $('settings-panel').addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('click', () => ($('settings-panel').hidden = true));
 
 $('keyboard-toggle').addEventListener('click', () =>
-  setSetting('keyboard', settings.keyboard === 'strip' ? 'normal' : 'strip'));
+  setSetting('keyboard', { normal: 'strip', strip: 'off' }[settings.keyboard] ?? 'normal'));
 
 // ---- Section (bar range) ----
 

@@ -156,6 +156,9 @@ All built on 2026-10-19:
   (last 3 pieces), ⋯ menu per card (difficulty, delete), import and backup in ⚙.
   Ids must be unique across `app.html`: a duplicate `settings-open` had left the
   practice ⚙ dead since 2026-10-20.
+- Done (2026-12-22): rewards and motion (`celebrate.js`, "Motion" at the end of
+  `style.css`). Rules: animate only transform and opacity, nothing moves while
+  playing, honor `prefers-reduced-motion`. Smoothness on the iPad not yet confirmed.
 - No known TODOs in the code.
 
 ## Ideas / next steps

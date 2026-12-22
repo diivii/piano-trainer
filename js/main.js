@@ -12,6 +12,7 @@ import * as storage from './storage.js';
 import { runPoints, repeatFactor, levelInfo, stars, starText } from './levels.js';
 import { RATING_VERSION, estimateDifficulty } from './difficulty.js';
 import { loadRepoConfig, saveRepoConfig, syncRepo } from './repo-sync.js';
+import { confetti, clearConfetti, countUp, mascotMood } from './celebrate.js';
 import { buildPlan, lapsNeeded, mistakesAllowed, STEP_KIND } from './learn-plan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -645,6 +646,7 @@ function endSession() {
 function startSession() {
   endSession();
   if (!piece) return;
+  clearConfetti();
   hideMessage();
   $('results').hidden = true;
   score.clearColors();
@@ -852,6 +854,7 @@ function learnLap(summary) {
     showMessage(next
       ? `Geschafft! Als Nächstes: ${next.label} (${next.from === next.to ? `Takt ${next.from}` : `Takte ${next.from}–${next.to}`}).`
       : 'Geschafft! Du hast das ganze Stück gelernt. 🎉');
+    if (!next) confetti();
     timers.push(setTimeout(startSession, 2200)); // ends this session (saving its run) and starts the next step
     renderLearn();
     return;
@@ -1005,14 +1008,26 @@ function showResults(summary, options, previousBest, earned, starsBefore = 0) {
   card.replaceChildren();
   card.append(el('div', 'results-head', `${section} · ${hands}${mode}`));
 
+  const [mood, saying] = mascotMood(summary.accuracy);
+  const top = el('div', 'results-top');
   const big = el('div', 'results-big', pct(summary.accuracy));
+  countUp(big.firstChild, summary.accuracy * 100);
   big.append(el('small', '', ' richtig'));
-  card.append(big);
+  const scoreBox = el('div');
+  scoreBox.append(big, el('div', 'results-saying', saying));
+  top.append(el('div', `mascot ${mood}`, storage.currentProfile().icon), scoreBox);
+  card.append(top);
 
   // Stars count for the whole piece with both hands (see levels.js).
   if (options.fullPiece && options.hands === 'both') {
     const count = stars(summary.accuracy);
-    const row = el('div', 'results-stars', starText(count));
+    const row = el('div', 'results-stars');
+    row.append(...[...starText(count)].map((star, i) => {
+      const span = el('span', i < count ? 'pop' : '', star);
+      span.style.animationDelay = `${0.5 + i * 0.25}s`; // one after the other
+      return span;
+    }));
+    if (count === 3) timers.push(setTimeout(confetti, 1200));
     if (count > starsBefore) row.append(el('small', '', count - starsBefore === 1 ? 'Neuer Stern!' : 'Neue Sterne!'));
     card.append(row);
   }
@@ -1112,6 +1127,7 @@ function levelProgress({ points, factor, before, after }) {
       up.textContent = `Level ${end.level}! 🎉`;
       box.prepend(up);
       box.append(backupButton());
+      confetti();
       playJingle();
     });
   }
@@ -1139,7 +1155,9 @@ function celebrateLevelUp(earned) {
   if (end.level === levelInfo(earned.before).level) return;
   $('level-dialog-title').textContent = `Level ${end.level}! 🎉`;
   $('level-dialog-text').textContent = `+${earned.points} Punkte. Speichere jetzt eine Sicherung, damit dein Fortschritt nicht verloren geht.`;
+  $('level-dialog-mascot').textContent = storage.currentProfile().icon;
   $('level-dialog').showModal();
+  confetti($('level-dialog'));
   playJingle();
 }
 $('level-close').addEventListener('click', () => $('level-dialog').close());
@@ -1157,6 +1175,9 @@ function playJingle() {
 // iOS only allows sound after a tap; the jingle comes after playing on the
 // piano, so get the audio ready on any tap before that.
 document.addEventListener('pointerdown', () => player.unlock());
+
+// Safari only shows :active (the button press effect) with a touch listener present.
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 // ---- Stats & messages ---------------------------------------------------------
 

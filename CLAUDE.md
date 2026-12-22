@@ -163,6 +163,10 @@ All built on 2026-10-19:
   symbols (`piece-icons.js`; add words there for new pieces), learning plan ring.
   The ring needs `progress` in the learn state, saved whenever a piece is opened
   with the plan on, so older progress shows up only after opening it once.
+- Done (2026-12-22): look: `--round` (Apple's rounded system font, so it only shows
+  on the iPad/Mac, not on this PC), background gradient, cream `--paper` behind the
+  notes, keys with depth. Key depth uses inset shadows, not backgrounds: those
+  belong to the hint/pressed colors.
 - No known TODOs in the code.
 
 ## Ideas / next steps

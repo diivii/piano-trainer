@@ -69,7 +69,8 @@ export async function syncRepo(config = loadRepoConfig()) {
     if (file.path in known && !stored) continue; // deleted in the app
     const content = await fileContent(config, file);
     const { title, composer } = describe(file.path, content);
-    // Changed in the repo: same id, so its practice history stays; rate it again.
+    // Changed in the repo: same id, so its practice history stays; rate it again
+    // and redo its melody outline.
     const { difficulty, difficultyVersion, ...rest } = stored ?? {};
     await storage.savePiece({
       ...(stored?.difficultyManual ? stored : rest),
@@ -77,6 +78,7 @@ export async function syncRepo(config = loadRepoConfig()) {
       title,
       composer,
       content,
+      contour: undefined,
       addedAt: stored?.addedAt ?? Date.now(),
     });
     if (!stored) added++;

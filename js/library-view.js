@@ -2,7 +2,6 @@
 // in sections by difficulty (easy first), below the last practiced ones.
 
 import { DIFFICULTIES, DIFFICULTY_LABEL } from './difficulty.js';
-import { pieceIcon } from './piece-icons.js';
 import { stars, starText } from './levels.js';
 
 const RECENT_COUNT = 3; // pieces under "Weiter üben"
@@ -75,6 +74,26 @@ export function renderLibrary(container, items, { onOpen, onDelete, onDifficulty
   }));
 }
 
+// The melody's outline (see contour.js) as a soft line across the card.
+function contourLine(points) {
+  const svg = (tag, attributes) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
+  };
+  const at = points.map(([x, y]) => [x, 96 - y * 0.92]); // room for the line's width
+  const line = at.slice(1).reduce((path, [x, y], i) => {
+    const middle = (at[i][0] + x) / 2;
+    return `${path} C${middle} ${at[i][1]} ${middle} ${y} ${x} ${y}`;
+  }, `M${at[0].join(' ')}`);
+  const box = svg('svg', { class: 'contour', viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  box.append(
+    svg('path', { class: 'contour-area', d: `${line} V100 H0 Z` }),
+    svg('path', { class: 'contour-line', d: line, 'vector-effect': 'non-scaling-stroke' }),
+  );
+  return box;
+}
+
 // Without onDelete ("Weiter üben") it's a short card with no menu.
 function card({ piece, stats, learn }, { onOpen, onDelete, onDifficulty }) {
   const node = el('div', 'piece-card');
@@ -82,12 +101,9 @@ function card({ piece, stats, learn }, { onOpen, onDelete, onDifficulty }) {
   node.addEventListener('click', () => onOpen(piece.id));
   node.addEventListener('keydown', (e) => e.key === 'Enter' && e.target === node && onOpen(piece.id));
 
-  const icon = pieceIcon(piece);
-  const tile = el('div', 'tile', icon.symbol);
-  tile.setAttribute('aria-hidden', 'true');
-  tile.style.setProperty('--hue', icon.hue);
   const body = el('div', 'card-body');
-  node.append(tile, body);
+  if (piece.contour?.points.length) node.append(contourLine(piece.contour.points));
+  node.append(body);
 
   body.append(el('h3', '', piece.title));
   if (piece.composer && onDelete) body.append(el('div', 'composer', piece.composer));

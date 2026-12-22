@@ -11,6 +11,7 @@ import { saveBackup, restoreBackup, lastBackup } from './backup.js';
 import * as storage from './storage.js';
 import { runPoints, repeatFactor, levelInfo, stars, starText } from './levels.js';
 import { RATING_VERSION, estimateDifficulty } from './difficulty.js';
+import { CONTOUR_VERSION, melodyContour } from './contour.js';
 import { loadRepoConfig, saveRepoConfig, syncRepo } from './repo-sync.js';
 import { confetti, clearConfetti, countUp, mascotMood } from './celebrate.js';
 import { buildPlan, lapsNeeded, mistakesAllowed, STEP_KIND } from './learn-plan.js';
@@ -480,25 +481,33 @@ $('backup-paste').addEventListener('click', async () => {
 
 // Pieces without a current rating (new imports, samples, or rated before
 // RATING_VERSION changed; not ones set by hand) are rated in the background with a hidden score view, then the
-// library is shown again with them in their section.
+// library is shown again with them in their section. The melody's outline for
+// the card is made along the way (also for pieces that only lack that).
 let rating = null;
 const unrateable = new Set(); // failed to load; don't retry every time
 
 function rateNewPieces(pieces) {
-  const todo = pieces.filter((p) => !p.difficultyManual && p.difficultyVersion !== RATING_VERSION && !unrateable.has(p.id));
+  const needsRating = (p) => !p.difficultyManual && p.difficultyVersion !== RATING_VERSION;
+  const needsContour = (p) => p.contour?.version !== CONTOUR_VERSION;
+  const todo = pieces.filter((p) => (needsRating(p) || needsContour(p)) && !unrateable.has(p.id));
   if (!todo.length || rating) return;
   rating = (async () => {
     const box = document.createElement('div');
-    box.style.cssText = 'position: absolute; left: -10000px; top: 0; width: 800px;';
+    box.style.cssText = 'position: absolute; left: 0; top: 0; width: 800px; height: 600px; overflow: hidden; visibility: hidden;';
     box.setAttribute('aria-hidden', 'true');
     document.body.append(box);
     const view = new ScoreView(box);
     for (const p of todo) {
+      // Loading a score is heavy: wait while someone is practicing.
+      while ($('library-view').hidden) await new Promise((resolve) => setTimeout(resolve, 500));
       try {
-        const difficulty = estimateDifficulty(await view.load(p.content));
+        const loaded = await view.load(p.content);
         // Re-read: the piece may have changed or been deleted meanwhile.
         const stored = await storage.getPiece(p.id);
-        if (stored && !stored.difficultyManual) await storage.savePiece({ ...stored, difficulty, difficultyVersion: RATING_VERSION });
+        if (!stored) continue;
+        const update = { ...stored, contour: melodyContour(loaded) };
+        if (needsRating(stored)) Object.assign(update, { difficulty: estimateDifficulty(loaded), difficultyVersion: RATING_VERSION });
+        await storage.savePiece(update);
       } catch {
         unrateable.add(p.id);
       }

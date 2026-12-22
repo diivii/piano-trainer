@@ -33,8 +33,8 @@ Live: https://diivii.github.io/piano-trainer/
   a hint fades out once played and lights up again for a repeated note
 - On a new level the app offers to save a backup (also after a looped section)
 - **Greeting** with the days practiced this week (from Monday), per person
-- **Symbols**: every piece has a symbol and color, picked by words in its title
-  (`js/piece-icons.js`); cards also show how much of the learning plan is done
+- **Melody lines**: each card shows the outline of the piece's opening melody (its
+  first 32 notes) in the background, and how much of the learning plan is done
 - **Weiter üben**: the person's last three pieces, at the top of the library
 - **Rewards**: the results card counts up, pops the stars one by one and shows the
   profile's mascot reacting; confetti for 3 stars, a new level or a finished learning
@@ -159,7 +159,7 @@ Locally there's no `version.json` and files load unversioned ("lokal").
 | `js/backup.js` | Saving/restoring backup files (share sheet, download or clipboard) |
 | `js/repo-sync.js` | Imports pieces from a private GitHub repo when the app opens |
 | `js/library-view.js` | Library cards |
-| `js/piece-icons.js` | Symbol and color of each piece, by words in the title |
+| `js/contour.js` | The melody's outline for a piece's library card (no display code) |
 | `js/keyboard-view.js` | On-screen 88-key piano |
 | `js/debug-panel.js` | MIDI event log |
 | `vendor/` | Bundled OpenSheetMusicDisplay 2.2.1 (BSD-3 license) |

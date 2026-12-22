@@ -2,7 +2,7 @@
   <header class="app-header">
     <button id="back" class="icon-button" type="button" hidden aria-label="Zurück zur Bibliothek">‹ Bibliothek</button>
     <h1 id="app-title">Klaviertrainer</h1>
-    <span id="now-playing" class="now-playing" hidden></span>
+    <span id="now-playing" class="now-playing"></span>
     <button id="profile" class="profile-button" type="button">
       <span class="profile-icon" data-profile-icon></span><span data-profile-name></span>
     </button>
@@ -20,16 +20,13 @@
     <div class="library-head">
       <h2>Deine Stücke</h2>
       <div class="library-actions">
-        <button id="settings-open" class="button icon-button" type="button" aria-label="Einstellungen" title="Einstellungen">⚙</button>
-        <button id="backup-open" class="button" type="button">Sicherung</button>
-        <label class="button primary">
-          + Stück importieren
-          <input id="file" type="file" accept=".musicxml,.xml,.mxl" hidden>
-        </label>
+        <button id="settings-open" class="button" type="button">⚙ Einstellungen</button>
       </div>
     </div>
-    <p class="hint">MusicXML-Dateien (.musicxml, .xml, .mxl). Stücke und Fortschritt werden auf diesem Gerät gespeichert.</p>
-    <p id="backup-reminder" class="hint warn" hidden></p>
+    <div id="backup-reminder" class="backup-reminder" hidden>
+      <span id="backup-reminder-text" class="hint warn"></span>
+      <button id="backup-remind" class="button" type="button">Jetzt sichern</button>
+    </div>
     <div id="library" class="library"></div>
   </main>
 
@@ -45,11 +42,14 @@
         <button type="button" data-value="both">Beide</button>
         <button type="button" data-value="right">Rechts</button>
       </div>
-      <div class="field">
-        <button id="tempo-down" class="icon-button" type="button" aria-label="Langsamer">−</button>
-        <input id="tempo" type="number" min="20" max="240" inputmode="numeric">
-        <button id="tempo-up" class="icon-button" type="button" aria-label="Schneller">+</button>
-        <span class="unit">BPM <small id="score-tempo"></small></span>
+      <!-- In wait mode the tempo only matters for "Anhören": main.js moves the field into the settings panel. -->
+      <div id="tempo-toolbar" class="tempo-only">
+        <div id="tempo-field" class="field">
+          <button id="tempo-down" class="icon-button" type="button" aria-label="Langsamer">−</button>
+          <input id="tempo" type="number" min="20" max="240" inputmode="numeric" aria-label="Tempo in BPM">
+          <button id="tempo-up" class="icon-button" type="button" aria-label="Schneller">+</button>
+          <span class="unit">BPM <small id="score-tempo"></small></span>
+        </div>
       </div>
       <div class="toolbar-end">
         <button type="button" class="toggle" data-toggle="learn" title="Das Stück Teil für Teil lernen">Lernplan</button>
@@ -57,7 +57,6 @@
         <button id="practice-settings-open" class="button" type="button" aria-haspopup="true">
           ⚙ <span id="settings-summary">Takte 1–1</span>
         </button>
-        <button id="focus" class="icon-button" type="button" aria-label="Fokusmodus">⤢</button>
         <button id="restart" class="button primary" type="button">Neustart</button>
       </div>
 
@@ -82,6 +81,9 @@
             <button type="button" data-value="device">iPad</button>
           </div>
         </div>
+        <div id="tempo-panel" class="popover-row wait-only">
+          <span class="popover-label">Tempo beim Anhören</span>
+        </div>
         <div class="popover-row">
           <span class="popover-label">Tastatur</span>
           <div class="segmented" data-setting="keyboard">
@@ -100,7 +102,7 @@
     </section>
 
     <section id="learn-bar" class="learn-bar" hidden>
-      <button id="learn-prev" class="icon-button small" type="button" aria-label="Vorheriger Schritt">‹</button>
+      <button id="learn-prev" class="learn-button" type="button">‹ Zurück</button>
       <div class="learn-main">
         <div class="learn-text">
           <span id="learn-count" class="learn-count"></span>
@@ -110,7 +112,7 @@
         </div>
         <div id="learn-map" class="learn-map"></div>
       </div>
-      <button id="learn-next" class="icon-button small" type="button" aria-label="Schritt überspringen">›</button>
+      <button id="learn-next" class="learn-button" type="button" title="Diesen Schritt als gelernt markieren">Überspringen ›</button>
     </section>
 
     <div class="score-wrap">
@@ -126,6 +128,7 @@
         </div>
         <button id="zoom-out" class="icon-button" type="button" aria-label="Kleinere Noten">A−</button>
         <button id="zoom-in" class="icon-button" type="button" aria-label="Größere Noten">A+</button>
+        <button id="focus" class="icon-button" type="button" aria-label="Fokusmodus" title="Fokusmodus">⤢</button>
       </div>
       <div class="focus-controls">
         <button id="focus-listen" class="icon-button" type="button" aria-label="Anhören">▶</button>
@@ -190,6 +193,14 @@
         <h2>Einstellungen</h2>
         <button id="settings-close" class="icon-button" type="button" aria-label="Schließen">✕</button>
       </div>
+      <div class="library-actions">
+        <label class="button primary">
+          + Stück importieren
+          <input id="file" type="file" accept=".musicxml,.xml,.mxl" hidden>
+        </label>
+        <button id="backup-open" class="button" type="button">Sicherung</button>
+      </div>
+      <p class="hint">MusicXML-Dateien (.musicxml, .xml, .mxl). Stücke und Fortschritt werden auf diesem Gerät gespeichert.</p>
       <details class="repo-settings">
         <summary>Eigene Stücke von GitHub</summary>
         <p class="hint">

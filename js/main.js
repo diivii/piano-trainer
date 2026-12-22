@@ -10,7 +10,7 @@ import { renderLibrary } from './library-view.js';
 import { saveBackup, restoreBackup, lastBackup } from './backup.js';
 import * as storage from './storage.js';
 import { runPoints, repeatFactor, levelInfo, stars, starText } from './levels.js';
-import { DIFFICULTIES, RATING_VERSION, estimateDifficulty } from './difficulty.js';
+import { RATING_VERSION, estimateDifficulty } from './difficulty.js';
 import { loadRepoConfig, saveRepoConfig, syncRepo } from './repo-sync.js';
 import { buildPlan, lapsNeeded, mistakesAllowed, STEP_KIND } from './learn-plan.js';
 
@@ -59,7 +59,6 @@ function updateKeys(event) {
   }
   const notes = [...down].sort((a, b) => a - b);
   $('now-playing').textContent = notes.map(noteName).join(' ') + (pedalDown ? '  · Pedal' : '');
-  $('now-playing').hidden = !notes.length && !pedalDown;
 }
 
 function updateMidiPill({ state, devices }) {
@@ -80,7 +79,7 @@ function updateMidiPill({ state, devices }) {
 // ---- Settings controls --------------------------------------------------------
 
 function syncControls() {
-  for (const group of document.querySelectorAll('.segmented')) {
+  for (const group of document.querySelectorAll('.segmented[data-setting]')) {
     for (const button of group.children) {
       button.classList.toggle('active', button.dataset.value === settings[group.dataset.setting]);
     }
@@ -89,7 +88,9 @@ function syncControls() {
     toggle.classList.toggle('active', Boolean(settings[toggle.dataset.toggle]));
   }
   $('tempo').value = settings.tempo;
-  $('practice-view').classList.toggle('mode-tempo', settings.mode === 'tempo');
+  const tempoMode = settings.mode === 'tempo';
+  $('practice-view').classList.toggle('mode-tempo', tempoMode);
+  $(tempoMode ? 'tempo-toolbar' : 'tempo-panel').append($('tempo-field'));
   keyboard.setStrip(settings.keyboard === 'strip');
   renderSettingsSummary();
 }
@@ -109,16 +110,18 @@ function setSetting(key, value) {
   syncControls();
   if (key === 'hints') updateHints();
   if (key === 'view') applyScoreLayout();
-  if (!DISPLAY_ONLY.has(key)) startSession();
+  // In wait mode the tempo is only for listening: no need to restart the run.
+  const keepRun = DISPLAY_ONLY.has(key) || (key === 'tempo' && settings.mode === 'wait' && !player.playing);
+  if (!keepRun) startSession();
 }
 
-// "⚙ Takte 3–4 · Wiederholen" on the settings button, so the active section is always visible.
+// "⚙ Takte 3–4 ↻" (looping) on the settings button, so the active section is always visible.
 function renderSettingsSummary() {
   if (!piece) return;
   const { from, to } = currentSection();
   const whole = from === firstBar() && to === lastBar();
   const bars = whole ? 'Ganzes Stück' : from === to ? `Takt ${from}` : `Takte ${from}–${to}`;
-  $('settings-summary').textContent = bars + (settings.loop && !settings.learn ? ' · Wiederholen' : '');
+  $('settings-summary').textContent = bars + (settings.loop && !settings.learn ? ' ↻' : '');
 }
 
 // ---- Settings popover ----
@@ -222,7 +225,7 @@ function hideSectionChip() {
   $('section-chip').hidden = true;
 }
 
-for (const group of document.querySelectorAll('.segmented')) {
+for (const group of document.querySelectorAll('.segmented[data-setting]')) {
   group.addEventListener('click', (e) => {
     const value = e.target.closest('button')?.dataset.value;
     if (value && value !== settings[group.dataset.setting]) setSetting(group.dataset.setting, value);
@@ -307,10 +310,9 @@ async function showLibrary() {
       await storage.deletePiece(p.id);
       showLibrary();
     },
-    // Tapping the difficulty cycles easy → medium → hard; set by hand, it's kept.
-    onDifficulty: async (p) => {
-      const next = DIFFICULTIES[(DIFFICULTIES.indexOf(p.difficulty) + 1) % DIFFICULTIES.length];
-      await storage.savePiece({ ...p, difficulty: next, difficultyManual: true });
+    // Set by hand, the difficulty is kept (no automatic rating any more).
+    onDifficulty: async (p, difficulty) => {
+      await storage.savePiece({ ...p, difficulty, difficultyManual: true });
       showLibrary();
     },
   });
@@ -321,9 +323,9 @@ async function showLibrary() {
   const last = lastBackup();
   const stale = !last || Date.now() - last > 14 * 86400000;
   $('backup-reminder').hidden = !(practiced && stale);
-  $('backup-reminder').textContent = last
-    ? `Letzte Sicherung am ${formatDate(last)}. Zeit für eine neue: tippe auf „Sicherung“.`
-    : 'Dein Fortschritt ist noch nicht gesichert. Tippe auf „Sicherung“, um eine Kopie zu speichern.';
+  $('backup-reminder-text').textContent = last
+    ? `Letzte Sicherung am ${formatDate(last)}. Zeit für eine neue.`
+    : 'Dein Fortschritt ist noch nicht gesichert.';
 }
 
 // ---- Backup -------------------------------------------------------------------
@@ -423,7 +425,11 @@ function openBackupDialog() {
   $('backup-status').hidden = true;
   $('backup-dialog').showModal();
 }
-$('backup-open').addEventListener('click', openBackupDialog);
+$('backup-open').addEventListener('click', () => {
+  $('settings-dialog').close();
+  openBackupDialog();
+});
+$('backup-remind').addEventListener('click', openBackupDialog);
 $('backup-close').addEventListener('click', () => $('backup-dialog').close());
 
 $('backup-export').addEventListener('click', () => exportBackup());
@@ -540,6 +546,7 @@ function newId() {
 $('file').addEventListener('change', () => {
   const file = $('file').files[0];
   if (!file) return;
+  $('settings-dialog').close();
   const reader = new FileReader();
   reader.onload = async () => {
     const record = {
@@ -708,7 +715,7 @@ function startSession() {
   if (settings.mode === 'tempo') {
     session = new TempoSession(piece, options, callbacks, metronome);
     score.moveTo(session.steps[0]?.index ?? 0);
-    $('restart').textContent = 'Start';
+    $('restart').disabled = true; // the message has the start button
     showMessage(`Tempo-Modus mit ${settings.tempo} BPM: Tippe auf Start und spiele nach dem Einzählen mit.`, [
       { label: 'Start', primary: true, action: beginTempo },
     ]);
@@ -716,7 +723,7 @@ function startSession() {
     // Learning steps play repeated bars once; only the whole piece goes through the repeats.
     const steps = learn && learn.step.kind !== STEP_KIND.WHOLE ? firstPass(piece.steps) : piece.steps;
     session = new PracticeSession(steps, options, callbacks);
-    $('restart').textContent = 'Neustart';
+    $('restart').disabled = false;
     session.start();
   }
   session.options = options;
@@ -727,7 +734,7 @@ function beginTempo() {
   if (!session || session.mode !== 'tempo') return;
   metronome.unlock(); // must happen inside the tap for iOS to allow sound
   hideMessage();
-  $('restart').textContent = 'Neustart';
+  $('restart').disabled = false;
   session.start();
 }
 
@@ -1018,7 +1025,11 @@ function showResults(summary, options, previousBest, earned, starsBefore = 0) {
   card.append(el('div', `results-compare ${compare[0]}`, compare[1]));
 
   const details = [`Zeit ${formatTime(summary.seconds)}`, `${summary.wrong} ${summary.wrong === 1 ? 'falscher Ton' : 'falsche Töne'}`];
-  if (summary.mode === 'tempo') details.push(`${summary.missed} verpasst`, `${pct(summary.timing)} im Takt`);
+  if (summary.mode === 'tempo') {
+    details.push(`${summary.missed} verpasst`, `${pct(summary.timing)} im Takt`);
+    if (summary.early) details.push(`${summary.early} zu früh`);
+    if (summary.late) details.push(`${summary.late} zu spät`);
+  }
   card.append(el('div', 'results-details', details.join(' · ')));
 
   if (earned) card.append(levelProgress(earned));
@@ -1164,11 +1175,11 @@ function formatSummary(s) {
 function renderStats() {
   if (!session) return;
   const s = session.summary();
+  // Only the essentials while playing; the results card has the details.
   const items = s.mode === 'tempo'
-    ? [['good', 'Im Takt', s.onTime], ['meh', 'Früh', s.early], ['meh', 'Spät', s.late], ['bad', 'Verpasst', s.missed], ['bad', 'Falsch', s.wrong]]
-    : [['good', '✓', s.correct], ['bad', '✗', s.wrong], ['', 'Genauigkeit', s.correct + s.wrong ? `${Math.round(s.accuracy * 100)}%` : '–']];
-  items.push(['', 'Zeit', formatTime(s.seconds)]);
-  if (session.loop) items.push(['', 'Runden', s.laps]);
+    ? [['good', 'Im Takt', s.onTime], ['bad', 'Fehler', s.missed + s.wrong]]
+    : [['good', 'Richtig', s.correct], ['bad', 'Fehler', s.wrong]];
+  if (session.loop && !learn) items.push(['', 'Runden', s.laps]);
 
   $('stats').replaceChildren(
     ...items.map(([cls, label, value]) => {

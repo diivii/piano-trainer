@@ -19,7 +19,7 @@ Live: https://diivii.github.io/piano-trainer/
   in each, pieces not played for the longest time come first, so just
   practiced ones move to the bottom (per person). Each piece
   is rated automatically from its notes (speed, chords, both hands, hand range,
-  black keys, length); tap the label on a card to change it
+  black keys, length); change it in the card's ⋯ menu (which also deletes the piece)
 - **36 built-in pieces** from easy to hard (all public domain): 22 simple
   arrangements (children's songs, Stille Nacht, Kanon in D, Gymnopédie, Für Elise,
   Bach's Präludium, Mozart KV 545, Eine kleine Nachtmusik, Morgenstimmung, …) and
@@ -32,7 +32,8 @@ Live: https://diivii.github.io/piano-trainer/
 - **Hand colors**: key hints are green for the right hand, orange for the left;
   a hint fades out once played and lights up again for a repeated note
 - On a new level the app offers to save a backup (also after a looped section)
-- **Settings** (⚙ in the library): pieces from a private GitHub repo (see below),
+- **Weiter üben**: the person's last three pieces, at the top of the library
+- **Settings** (⚙ in the library): import a piece, backup / restore, pieces from a private GitHub repo (see below),
   reset the selected person's progress (behind a collapsed section and a second tap)
 - **Private pieces from GitHub**: every `.musicxml`/`.xml`/`.mxl` file in a private
   repo is imported automatically when the app opens, for music that mustn't go on
@@ -58,7 +59,7 @@ Live: https://diivii.github.io/piano-trainer/
   transitions into and out of it, finally the whole piece. A step repeats until it
   was played 3× in a row nearly without mistakes (long steps 2× or 1×; in tempo
   mode also mostly on time), then the next one starts. A strip above the score
-  shows the parts, the current step and what's learned; ‹ › go back or skip.
+  shows the parts, the current step and what's learned; Zurück / Überspringen go back or mark the step as learned.
   Progress is kept per profile, piece and hand selection, and is in the backup.
 - Every run is saved; settings are remembered
 - **Backup / restore** of pieces and history as a JSON file
@@ -88,7 +89,7 @@ give it a German title and add it. Adding commits and pushes just that piece,
 so it is on the live site about a minute later. `--no-push` only adds locally.
 "Privat hochladen" puts the score (with the chosen title and composer inside)
 into the private pieces repo instead, see below. "Herunterladen" saves it as a
-`.musicxml` file to import on the iPad with "+ Stück importieren".
+`.musicxml` file to import on the iPad with ⚙ → "+ Stück importieren".
 
 ## Private pieces
 
@@ -115,7 +116,7 @@ Bluetooth inside that app, not in iOS Settings). Tap the connection pill in the
 top-right for status and the MIDI log.
 
 Pieces and progress live in that browser's storage on the iPad. iOS can clear
-website data, so use **Backup** in the library now and then.
+website data, so save a backup now and then (⚙ → Sicherung; the library reminds you).
 
 ## Deploying
 

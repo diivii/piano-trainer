@@ -92,13 +92,13 @@
         <div class="actions">
           <button class="primary" id="add" type="submit">Zur Bibliothek hinzufügen</button>
           <button id="private" type="button" title="Ins private GitHub-Repo: die App auf dem iPad holt es beim nächsten Öffnen">Privat hochladen</button>
-          <button id="download" type="button" title="Nur für dieses iPad: Datei herunterladen und in der App über „Stück importieren“ öffnen">Herunterladen</button>
+          <button id="download" type="button" title="Nur für dieses iPad: Datei herunterladen und in der App über ⚙ → „Stück importieren“ öffnen">Herunterladen</button>
           <span class="facts" id="facts"></span>
         </div>
       </form>
       <p class="facts">„Privat hochladen“ legt die Noten ins private GitHub-Repo, nicht auf die öffentliche Seite;
         die App auf dem iPad holt sie beim nächsten Öffnen. „Herunterladen“ speichert sie nur als Datei, zum
-        Importieren mit „+ Stück importieren“.</p>
+        Importieren mit ⚙ → „+ Stück importieren“.</p>
       <p class="note">Zur Bibliothek nur alte Musik (Komponist seit über 70 Jahren tot). Manche Noten sind
         auf MuseScore fälschlich als gemeinfrei markiert, z. B. Film- oder Popmusik, die gehören nicht
         auf die öffentliche Seite. Solche Stücke lieber herunterladen.</p>
@@ -248,7 +248,7 @@ $('download').addEventListener('click', async () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   $('status').className = 'ok';
-  $('status').textContent = `„${link.download}“ ist im Download-Ordner. Aufs iPad bringen und in der App mit „+ Stück importieren“ öffnen.`;
+  $('status').textContent = `„${link.download}“ ist im Download-Ordner. Aufs iPad bringen und in der App mit ⚙ → „+ Stück importieren“ öffnen.`;
 });
 
 // ---- Private repo (imported by the app on the iPad, never on the site) ----

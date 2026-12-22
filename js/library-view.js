@@ -1,8 +1,10 @@
 // The piece library: one card per stored piece with its practice stats,
-// in sections by difficulty (easy first).
+// in sections by difficulty (easy first), below the last practiced ones.
 
 import { DIFFICULTIES, DIFFICULTY_LABEL } from './difficulty.js';
 import { stars, starText } from './levels.js';
+
+const RECENT_COUNT = 3; // pieces under "Weiter üben"
 
 function relativeDay(timestamp) {
   const days = Math.floor((startOfDay(Date.now()) - startOfDay(timestamp)) / 86400000);
@@ -28,7 +30,7 @@ function el(tag, className, text) {
 // items: [{ piece, stats }]  (stats may be null if never practiced)
 export function renderLibrary(container, items, { onOpen, onDelete, onDifficulty }) {
   if (!items.length) {
-    container.replaceChildren(el('p', 'empty', 'Noch keine Stücke. Importiere eine MusicXML-Datei, um loszulegen.'));
+    container.replaceChildren(el('p', 'empty', 'Noch keine Stücke. Importiere eine MusicXML-Datei unter „⚙ Einstellungen“.'));
     return;
   }
 
@@ -38,7 +40,11 @@ export function renderLibrary(container, items, { onOpen, onDelete, onDifficulty
   // bottom, so the others get their turn.
   const groups = [[undefined, 'Wird eingestuft …'], ...DIFFICULTIES.map((d) => [d, DIFFICULTY_LABEL[d]])];
   const lastPlayed = (item) => item.stats?.lastPracticed ?? 0;
-  container.replaceChildren(...groups.flatMap(([difficulty, label]) => {
+  const recent = items.filter((i) => i.stats).sort((a, b) => lastPlayed(b) - lastPlayed(a)).slice(0, RECENT_COUNT);
+  const resume = el('section', 'library-section resume');
+  resume.append(el('h3', 'library-section-title', 'Weiter üben'), el('div', 'library-cards'));
+  resume.lastChild.append(...recent.map((item) => card(item, { onOpen })));
+  container.replaceChildren(...(recent.length ? [resume] : []), ...groups.flatMap(([difficulty, label]) => {
     const group = items
       .filter((i) => i.piece.difficulty === difficulty)
       .sort((a, b) => lastPlayed(a) - lastPlayed(b)); // stable: unplayed keep their order
@@ -51,24 +57,25 @@ export function renderLibrary(container, items, { onOpen, onDelete, onDifficulty
   }));
 }
 
+// Without onDelete ("Weiter üben") it's a short card with no menu.
 function card({ piece, stats }, { onOpen, onDelete, onDifficulty }) {
   const node = el('div', 'piece-card');
   node.tabIndex = 0;
   node.addEventListener('click', () => onOpen(piece.id));
-  node.addEventListener('keydown', (e) => e.key === 'Enter' && onOpen(piece.id));
+  node.addEventListener('keydown', (e) => e.key === 'Enter' && e.target === node && onOpen(piece.id));
 
   node.append(el('h3', '', piece.title));
-  if (piece.composer) node.append(el('div', 'composer', piece.composer));
+  if (piece.composer && onDelete) node.append(el('div', 'composer', piece.composer));
   const count = stars(stats?.bestAccuracy);
   const starsEl = el('div', `stars s${count}`, starText(count));
   starsEl.title = 'Sterne fürs ganze Stück mit beiden Händen: ab 70 %, 85 % und 95 %';
-  node.append(starsEl);
 
-  if (stats?.troubleMeasures.length) {
+  if (stats?.troubleMeasures.length && onDelete) {
     node.append(el('div', 'trouble', `Üben: Takt ${stats.troubleMeasures.join(', ')}`));
   }
 
   const meta = el('div', 'meta');
+  meta.append(starsEl);
   const stat = (label, value) => {
     const span = el('span', '', `${label} `);
     span.append(el('b', '', value));
@@ -83,35 +90,56 @@ function card({ piece, stats }, { onOpen, onDelete, onDifficulty }) {
   }
   node.append(meta);
 
-  const del = el('button', 'delete icon-button', '✕');
-  del.type = 'button';
-  del.setAttribute('aria-label', `${piece.title} löschen`);
-  // Two taps to delete (confirm() dialogs don't work in some iOS in-app browsers).
-  del.addEventListener('click', (e) => {
+  if (onDelete) addMenu(node, piece, { onDelete, onDifficulty });
+  return node;
+}
+
+// The "⋯" menu: rarely needed things, so they aren't tapped by accident.
+function addMenu(node, piece, { onDelete, onDifficulty }) {
+  const open = el('button', 'menu-open icon-button', '⋯');
+  open.type = 'button';
+  open.setAttribute('aria-label', `Optionen für ${piece.title}`);
+  open.setAttribute('aria-haspopup', 'true');
+  const menu = el('div', 'popover card-menu');
+  menu.hidden = true;
+  open.addEventListener('click', (e) => {
     e.stopPropagation();
+    const show = menu.hidden;
+    closeMenus();
+    menu.hidden = !show;
+    if (show) menu.scrollIntoView({ block: 'nearest' });
+  });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+
+  const levels = el('div', 'segmented');
+  for (const d of DIFFICULTIES) {
+    const button = el('button', d === piece.difficulty ? 'active' : '', DIFFICULTY_LABEL[d]);
+    button.type = 'button';
+    button.addEventListener('click', () => onDifficulty(piece, d));
+    levels.append(button);
+  }
+
+  // Two taps to delete (confirm() dialogs don't work in some iOS in-app browsers).
+  const del = el('button', 'button danger', 'Stück löschen');
+  del.type = 'button';
+  del.addEventListener('click', () => {
     if (del.classList.contains('confirm')) {
       onDelete(piece);
       return;
     }
     del.classList.add('confirm');
-    del.textContent = 'Löschen?';
+    del.textContent = 'Wirklich löschen?';
     setTimeout(() => {
       del.classList.remove('confirm');
-      del.textContent = '✕';
+      del.textContent = 'Stück löschen';
     }, 3000);
   });
-  node.append(del);
 
-  if (piece.difficulty) {
-    const chip = el('button', `difficulty ${piece.difficulty}`, DIFFICULTY_LABEL[piece.difficulty]);
-    chip.type = 'button';
-    chip.title = 'Tippen, um die Schwierigkeit zu ändern';
-    chip.addEventListener('click', (e) => {
-      e.stopPropagation();
-      onDifficulty(piece);
-    });
-    node.append(chip);
-  }
-
-  return node;
+  menu.append(el('span', 'hint', 'Schwierigkeit'), levels, del);
+  node.append(open, menu);
 }
+
+function closeMenus() {
+  for (const menu of document.querySelectorAll('.card-menu')) menu.hidden = true;
+}
+document.addEventListener('click', closeMenus);

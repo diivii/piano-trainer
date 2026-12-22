@@ -147,6 +147,15 @@ All built on 2026-10-19:
   learning steps in wait mode. Real repeat playback in tempo mode is not done.
   Tempo mode counts in again between looped laps (the first notes of the next lap
   used to be judged missed).
+- Done (2026-12-22): interface pass. Practice toolbar fits one row on a landscape
+  iPad (check 1080 and 1180 px wide when adding to it; put rarely used things in
+  its ⚙ panel). The tempo field moves into that panel in wait mode, where it only
+  affects "Anhören" and doesn't restart the run. Only right/wrong counts show while
+  playing, details on the results card. Played keys (`#now-playing`) have a fixed
+  place in the header: nothing may shift while playing. Library: "Weiter üben" row
+  (last 3 pieces), ⋯ menu per card (difficulty, delete), import and backup in ⚙.
+  Ids must be unique across `app.html`: a duplicate `settings-open` had left the
+  practice ⚙ dead since 2026-10-20.
 - No known TODOs in the code.
 
 ## Ideas / next steps

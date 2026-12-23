@@ -2,7 +2,7 @@
 // from the sum of the points of all its runs. No display code.
 
 // Points for one run:
-//   notes played (longer pieces, chords and both hands give more)
+//   notes played without key hints (longer pieces, chords and both hands give more)
 //   × accuracy² (clean playing matters a lot: 90% → 0.81, 60% → 0.36)
 //   × 1.5 in tempo mode, up to 2.25 when faster than the piece's own tempo
 //   × less for the 3rd and later run of the same piece on the same day.

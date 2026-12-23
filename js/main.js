@@ -111,7 +111,10 @@ function setSetting(key, value) {
     score.setSection(null);
   }
   syncControls();
-  if (key === 'hints') updateHints();
+  if (key === 'hints' || key === 'keyboard') {
+    updateHints();
+    renderStats();
+  }
   if (key === 'view') applyScoreLayout();
   // In wait mode the tempo is only for listening: no need to restart the run.
   const keepRun = DISPLAY_ONLY.has(key) || (key === 'tempo' && settings.mode === 'wait' && !player.playing);
@@ -625,6 +628,7 @@ async function ensureSamples() {
 let session = null;
 let expected = new Set(); // notes the score wants next
 let expectedLeft = new Set(); // ...of those, the left hand's (hinted in another color)
+const shownHints = new Set(); // notes hinted at any time during the current step
 const stepMistakes = new Set(); // wait mode: steps where a wrong note was played
 let timers = [];
 
@@ -663,6 +667,7 @@ function startSession() {
   score.clearColors();
   stepMistakes.clear();
   expected = new Set();
+  shownHints.clear();
   updateHints();
   setupLearn();
 
@@ -671,12 +676,14 @@ function startSession() {
     onStep: (step, required) => {
       score.moveTo(step.index);
       expected = required;
+      shownHints.clear();
       const right = new Set(step.notes.filter((n) => n.staff !== STAFF.LEFT).map((n) => n.midi));
       expectedLeft = new Set(step.notes.filter((n) => n.staff === STAFF.LEFT && !right.has(n.midi)).map((n) => n.midi));
       updateHints();
       renderStats();
     },
     onCorrect: (note, step) => {
+      countHelp(note);
       keyboard.markHit(note);
       score.colorNote(step.index, note, stepMistakes.has(step.index) ? NOTE_COLOR.OK : NOTE_COLOR.GOOD);
     },
@@ -693,6 +700,7 @@ function startSession() {
       renderStats();
     },
     onJudge: (step, note, judgement, dt) => {
+      countHelp(note);
       const color = { [JUDGEMENT.ON_TIME]: NOTE_COLOR.GOOD, [JUDGEMENT.MISSED]: NOTE_COLOR.BAD }[judgement] ?? NOTE_COLOR.OK;
       score.colorNote(step.index, note, color);
       const labels = { [JUDGEMENT.ON_TIME]: 'Im Takt', [JUDGEMENT.EARLY]: 'Zu früh', [JUDGEMENT.LATE]: 'Zu spät', [JUDGEMENT.MISSED]: 'Verpasst' };
@@ -944,22 +952,36 @@ for (const id of ['listen', 'focus-listen']) {
   $(id).addEventListener('click', () => (player.playing ? stopListening() : startListening()));
 }
 
+const hintsVisible = () => settings.hints && settings.keyboard !== 'off';
+
 function updateHints() {
   keyboard.setExpected(settings.hints ? expected : new Set(), expectedLeft);
+  if (hintsVisible()) for (const note of expected) shownHints.add(note);
 }
 
-// Saves the run with its points. Returns { points, factor, before, after }
-// (total points before and after) for the results card.
+// Notes played (or missed) with the key hint in view earn no points: levels are
+// for reading the notes. Hiding the hint just before playing doesn't help.
+function countHelp(note) {
+  if (hintsVisible() || shownHints.has(note)) session.helped = (session.helped ?? 0) + 1;
+}
+
+// Saves the run with its points. Returns { points, factor, helped, before, after }
+// (helped: 'all' | 'some' | null, notes played with key hints; total points
+// before and after) for the results card.
 async function recordRun(summary) {
   if (!pieceRecord || !session || summary.correct + summary.wrong + (summary.missed ?? 0) === 0) return null;
   // Taken now: when leaving the piece, these are cleared while this still runs.
   const o = session.options;
   const pieceId = pieceRecord.id;
   const pieceTempo = piece?.tempo;
+  const notes = summary.correct + (summary.missed ?? 0); // every note of the run (all laps)
+  const helpedNotes = session.helped ?? 0;
+  const helped = !helpedNotes ? null : helpedNotes >= notes ? 'all' : 'some';
   const today = new Date().setHours(0, 0, 0, 0);
-  const runsToday = (await storage.listRuns(pieceId)).filter((r) => r.date >= today).length;
+  // Runs without points (with key hints) don't make later ones worth less.
+  const runsToday = (await storage.listRuns(pieceId)).filter((r) => r.date >= today && r.points !== 0).length;
   const points = runPoints({
-    notes: summary.correct + (summary.missed ?? 0), // every note of the run (all laps)
+    notes: notes - helpedNotes,
     accuracy: summary.accuracy,
     mode: summary.mode,
     tempo: o.tempo,
@@ -985,7 +1007,7 @@ async function recordRun(summary) {
     points,
   });
   renderLevel();
-  return { points, factor: repeatFactor(runsToday), before, after: before + points };
+  return { points, factor: repeatFactor(runsToday), helped, before, after: before + points };
 }
 
 // Best accuracy of earlier completed runs with the same mode, hands and bars.
@@ -1099,15 +1121,18 @@ async function renderLevel() {
 
 // "+90 Punkte" and a bar that fills up from before to after the run. On a new
 // level the bar fills to the end, "Level 4!" pops up and the jingle plays.
-function levelProgress({ points, factor, before, after }) {
+function levelProgress({ points, factor, helped, before, after }) {
   const box = document.createElement('div');
   box.className = 'results-level';
   const pointsLine = document.createElement('div');
   pointsLine.className = 'results-points';
   pointsLine.textContent = `+${points} Punkte`;
-  if (factor < 1) {
+  const reasons = [];
+  if (helped) reasons.push(helped === 'all' ? 'mit Tastenhilfe gespielt' : 'nur Töne ohne Tastenhilfe zählen');
+  if (factor < 1 && helped !== 'all') reasons.push('heute schon oft gespielt');
+  if (reasons.length) {
     const note = document.createElement('small');
-    note.textContent = ' (heute schon oft gespielt)';
+    note.textContent = ` (${reasons.join(', ')})`;
     pointsLine.append(note);
   }
   const row = document.createElement('div');
@@ -1216,6 +1241,7 @@ function renderStats() {
     ? [['good', 'Im Takt', s.onTime], ['bad', 'Fehler', s.missed + s.wrong]]
     : [['good', 'Richtig', s.correct], ['bad', 'Fehler', s.wrong]];
   if (session.loop && !learn) items.push(['', 'Runden', s.laps]);
+  if (hintsVisible()) items.push(['', 'Mit Tastenhilfe:', 'keine Punkte']);
 
   $('stats').replaceChildren(
     ...items.map(([cls, label, value]) => {

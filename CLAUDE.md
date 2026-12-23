@@ -169,6 +169,12 @@ All built on 2026-10-19:
   on the iPad/Mac, not on this PC), background gradient, cream `--paper` behind the
   notes, keys with depth. Key depth uses inset shadows, not backgrounds: those
   belong to the hint/pressed colors.
+- Done (2026-12-23): points only for notes played without key hints (Emil copied the
+  lit keys to collect levels). Hints count as visible when Tastenhilfe is on and the
+  keyboard isn't off (`hintsVisible`, `countHelp` in `main.js`; counted per note, so
+  switching mid-run is fair). Runs that earned 0 points don't lower the points of
+  later runs that day. Stars and the learning plan still count with hints. Points
+  earned before stay.
 - No known TODOs in the code.
 
 ## Ideas / next steps

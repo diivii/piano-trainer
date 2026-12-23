@@ -726,6 +726,15 @@ button:active, .button:active { transform: scale(0.95); }
 .confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 100; }
 .confetti span { position: absolute; top: 0; width: 9px; height: 14px; border-radius: 2px; }
 
+/* New level (celebrate.js levelUpShow): fireworks behind the results card
+   (z-index 10) on a darkened page, confetti in front of everything. */
+.show { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; }
+.show-front { z-index: 100; }
+.show-back { z-index: 9; transition: opacity 0.9s; }
+.show-back.night { background: rgba(6, 9, 16, 0.86); animation: fade-in 0.3s ease-out; }
+.show-back.out { opacity: 0; }
+.level-dialog .show-back { z-index: -1; } /* behind the dialog's text */
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, *::backdrop {
     animation-duration: 0.01ms !important;

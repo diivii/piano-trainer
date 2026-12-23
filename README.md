@@ -38,8 +38,9 @@ Live: https://diivii.github.io/piano-trainer/
   first 32 notes) in the background, and how much of the learning plan is done
 - **Weiter üben**: the person's last three pieces, at the top of the library
 - **Rewards**: the results card counts up, pops the stars one by one and shows the
-  profile's mascot reacting; confetti for 3 stars, a new level or a finished learning
-  plan. Follows the iPad's "reduce motion" setting
+  profile's mascot reacting; confetti for 3 stars or a finished learning
+  plan, and a big finale for a new level (confetti shot in from the edges, fireworks).
+  Follows the iPad's "reduce motion" setting
 - **Settings** (⚙ in the library): import a piece, backup / restore, pieces from a private GitHub repo (see below),
   reset the selected person's progress (behind a collapsed section and a second tap)
 - **Private pieces from GitHub**: every `.musicxml`/`.xml`/`.mxl` file in a private
@@ -153,7 +154,7 @@ Locally there's no `version.json` and files load unversioned ("lokal").
 | `js/levels.js` | Points per run and level calculation |
 | `js/tempo-practice.js` | Tempo-mode logic and timing judgement |
 | `js/learn-plan.js` | Learning plan: finds repeats, splits a piece into parts, orders the steps (no display code) |
-| `js/celebrate.js` | Confetti, count-up and mascot moods for the results |
+| `js/celebrate.js` | Confetti, the new level's fireworks, count-up and mascot moods for the results |
 | `js/metronome.js` | Metronome clicks via Web Audio |
 | `js/player.js` | Plays a piece back (MIDI out to the piano, or a Web Audio synth) |
 | `js/storage.js` | Profiles, IndexedDB (pieces, runs), settings, learning plan progress, backup import/export |

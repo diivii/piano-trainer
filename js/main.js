@@ -13,7 +13,7 @@ import { runPoints, repeatFactor, levelInfo, stars, starText } from './levels.js
 import { RATING_VERSION, estimateDifficulty } from './difficulty.js';
 import { CONTOUR_VERSION, melodyContour } from './contour.js';
 import { loadRepoConfig, saveRepoConfig, syncRepo } from './repo-sync.js';
-import { confetti, clearConfetti, countUp, mascotMood } from './celebrate.js';
+import { confetti, clearConfetti, levelUpShow, countUp, mascotMood } from './celebrate.js';
 import { buildPlan, lapsNeeded, mistakesAllowed, STEP_KIND } from './learn-plan.js';
 
 const $ = (id) => document.getElementById(id);
@@ -646,6 +646,7 @@ function practiceOptions() {
 }
 
 function endSession() {
+  clearConfetti();
   stopListening({ resume: false });
   if (!session) return;
   session.stop();
@@ -661,7 +662,6 @@ function endSession() {
 function startSession() {
   endSession();
   if (!piece) return;
-  clearConfetti();
   hideMessage();
   $('results').hidden = true;
   score.clearColors();
@@ -1167,7 +1167,7 @@ function levelProgress({ points, factor, helped, before, after }) {
       up.textContent = `Level ${end.level}! 🎉`;
       box.prepend(up);
       box.append(backupButton());
-      confetti();
+      levelUpShow();
       playJingle();
     });
   }
@@ -1197,9 +1197,10 @@ function celebrateLevelUp(earned) {
   $('level-dialog-text').textContent = `+${earned.points} Punkte. Speichere jetzt eine Sicherung, damit dein Fortschritt nicht verloren geht.`;
   $('level-dialog-mascot').textContent = storage.currentProfile().icon;
   $('level-dialog').showModal();
-  confetti($('level-dialog'));
+  levelUpShow($('level-dialog'));
   playJingle();
 }
+$('level-dialog').addEventListener('close', clearConfetti);
 $('level-close').addEventListener('click', () => $('level-dialog').close());
 $('level-backup').addEventListener('click', () => {
   $('level-dialog').close();

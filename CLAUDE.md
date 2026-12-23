@@ -175,6 +175,10 @@ All built on 2026-10-19:
   switching mid-run is fair). Runs that earned 0 points don't lower the points of
   later runs that day. Stars and the learning plan still count with hints. Points
   earned before stay.
+- Done (2026-12-23): big finale for a new level (`levelUpShow` in `celebrate.js`, on
+  canvas): confetti shot in from outside the screen plus fireworks on a darkened page,
+  about 8 s, stopped by any new run or by leaving. Only for levels, on purpose; 3 stars
+  and the learning plan keep the small `confetti`. Smoothness on the iPad not yet confirmed.
 - No known TODOs in the code.
 
 ## Ideas / next steps

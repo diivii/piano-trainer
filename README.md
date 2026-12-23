@@ -8,7 +8,7 @@ Live: https://diivii.github.io/piano-trainer/
 
 ## Features
 
-- **Profiles** for Emil 🦖 and Julia 🦄: tap the button at the top of the library
+- **Profiles** for Emil 👻 and Julia 🦄: tap the button at the top of the library
   to switch. Each has a color theme (green / purple) so it's clear whose turn it is.
   Pieces are shared; practice history, stats and settings are per person
 - **Levels**: every finished run earns points (notes played × accuracy², ×1.5 or

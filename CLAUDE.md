@@ -77,7 +77,7 @@ All built on 2026-10-19:
   timestamps. Playback on the real piano not yet confirmed. The connection
   dialog's "Technische Details" shows the output port and send count/errors.
 - Keep-awake: Screen Wake Lock while a piece is open; unconfirmed in MIDIWeb.
-- Done (2026-10-20): profiles for Emil 🦖 (green theme) and Julia 🦄 (purple theme)
+- Done (2026-10-20): profiles for Emil 👻 (green theme) and Julia 🦄 (purple theme)
   with a switch button in the header (locked while a piece is open). The DB upgrade to version 2 dropped all
   runs recorded before profiles existed (agreed with the user); runs in old
   version 1 backups are skipped on restore, their pieces still come back.

@@ -42,7 +42,7 @@ async function tx(store, mode, fn) {
 // Pieces are shared; practice runs and settings belong to the active profile.
 
 export const PROFILES = [
-  { id: 'emil', name: 'Emil', icon: '🦖' }, // theme colors: body[data-profile] in style.css
+  { id: 'emil', name: 'Emil', icon: '👻' }, // theme colors: body[data-profile] in style.css
   { id: 'julia', name: 'Julia', icon: '🦄' },
 ];
 
